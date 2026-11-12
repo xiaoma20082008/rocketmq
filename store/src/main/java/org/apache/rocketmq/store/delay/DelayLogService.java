@@ -11,6 +11,7 @@ import org.apache.rocketmq.store.MappedFileQueue;
 import org.apache.rocketmq.store.SelectMappedBufferResult;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -23,7 +24,7 @@ public class DelayLogService {
     private final AllocateMappedFileService allocateMappedFileService;
     private final ConcurrentHashMap<Long, MappedFileQueue> walFileMap = new ConcurrentHashMap<>();
 
-    public DelayLogService(String logDir, AllocateMappedFileService allocateMappedFileService) {
+    public DelayLogService(String logDir, AllocateMappedFileService allocateMappedFileService) throws IOException {
         this.storePath = logDir;
         this.allocateMappedFileService = allocateMappedFileService;
     }
@@ -93,14 +94,17 @@ public class DelayLogService {
     }
 
     public void deleteExpiredLogs(long expiredTimeBound) {
-        walFileMap.forEach((fileId, queue) -> {
+        walFileMap.keySet().removeIf(fileId -> {
             if (fileId < expiredTimeBound) {
+                MappedFileQueue queue = walFileMap.get(fileId);
                 queue.shutdown(1000 * 10);
                 String folderName = resolveFolder(fileId);
                 String delayWalDir = storePath + File.separator + folderName;
                 deleteDirectory(new File(delayWalDir));
                 walFileMap.remove(fileId);
+                return true;
             }
+            return false;
         });
     }
 

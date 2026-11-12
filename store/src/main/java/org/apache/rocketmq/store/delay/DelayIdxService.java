@@ -51,18 +51,14 @@ public class DelayIdxService {
 
     public DelayIdxService(String indexDir, DelayLogService delayLogService,
                            AllocateMappedFileService allocateMappedFileService,
-                           DefaultMessageStore messageStore) {
+                           DefaultMessageStore messageStore) throws IOException {
         this.delayLogService = delayLogService;
         this.allocateMappedFileService = allocateMappedFileService;
         this.messageStore = messageStore;
         this.indexDir = indexDir;
         ensureDirOK();
         String checkpointFilePath = indexDir + File.separator + "delay_idx_checkpoint.dat";
-        try {
-            this.checkpointManager = new CheckpointManager(checkpointFilePath);
-        } catch (IOException e) {
-            throw new RuntimeException("Init CheckpointManager failed: " + checkpointFilePath, e);
-        }
+        this.checkpointManager = new CheckpointManager(checkpointFilePath);
         this.indexScanner = new DelayIndexScanner();
         this.dispatchExecutor = new ThreadPoolExecutor(
                 4, 16, 60L, TimeUnit.SECONDS,
@@ -139,6 +135,11 @@ public class DelayIdxService {
         }
 
         int relativePosition = (int) (lastScanOffset - mappedFile.getFileFromOffset());
+        if (relativePosition < 0 || relativePosition > mappedFile.getReadPosition()) {
+            log.error("[DelayIdx] invalid scan offset, fileId={}, scanOffset={}, fileOffset={}, readPosition={}",
+                    fileId, lastScanOffset, mappedFile.getFileFromOffset(), mappedFile.getReadPosition());
+            return;
+        }
 
         // 批量读取
         int availableBytes = mappedFile.getReadPosition() - relativePosition;

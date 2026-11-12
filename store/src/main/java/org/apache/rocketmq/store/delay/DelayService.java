@@ -9,6 +9,7 @@ import org.apache.rocketmq.store.DispatchRequest;
 import org.apache.rocketmq.store.SelectMappedBufferResult;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -25,7 +26,7 @@ public class DelayService {
     private final DelayLogService delayLogService;
     private final DelayIdxService delayIdxService;
 
-    public DelayService(DefaultMessageStore messageStore) {
+    public DelayService(DefaultMessageStore messageStore) throws IOException {
         this.messageStore = messageStore;
         String delayDir = messageStore.getMessageStoreConfig().getStorePathDelayIndex();
         this.delayLogService = new DelayLogService(delayDir + File.separator + "wal", messageStore.getAllocateMappedFileService());
@@ -114,6 +115,14 @@ public class DelayService {
         Instant instant = Instant.ofEpochMilli(fileId);
         LocalDateTime localDateTime = LocalDateTime.ofInstant(instant, ZoneId.systemDefault());
         return FORMATTER.format(localDateTime);
+    }
+
+    public static boolean isDelayMessage(DispatchRequest request) {
+        if (request == null || request.getPropertiesMap() == null) {
+            return false;
+        }
+        Map<String, String> properties = request.getPropertiesMap();
+        return properties.containsKey(MessageConst.PROPERTY_DELAY_TIME);
     }
 
 }

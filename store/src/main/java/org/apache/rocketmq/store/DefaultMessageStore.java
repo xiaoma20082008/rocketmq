@@ -133,7 +133,9 @@ public class DefaultMessageStore implements MessageStore {
         this.storeStatsService = new StoreStatsService();
         this.indexService = new IndexService(this);
         this.delayService = new DelayService(this);
-        this.delayService.start();
+        if (this.messageStoreConfig.getBrokerRole() != BrokerRole.SLAVE) {
+            this.delayService.start();
+        }
         if (!messageStoreConfig.isEnableDLegerCommitLog()) {
             this.haService = new HAService(this);
         } else {
